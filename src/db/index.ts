@@ -18,18 +18,23 @@ export function isDbConfigured(): boolean {
 
 export const createPool = () => {
   if (!global._postgresPool) {
-    const useSsl = process.env.SQL_SSL === 'true';
+    const host = (process.env.SQL_HOST || '').trim();
+    const isUnixSocket = host.startsWith('/');
+    const isLocalhost = host === 'localhost' || host === '127.0.0.1';
+    const useSsl =
+      process.env.SQL_SSL === 'true' ||
+      (process.env.SQL_SSL !== 'false' && Boolean(host) && !isUnixSocket && !isLocalhost);
     const port = process.env.SQL_PORT ? Number(process.env.SQL_PORT) : undefined;
 
     global._postgresPool = new Pool({
-      host: process.env.SQL_HOST,
+      host,
       user: process.env.SQL_USER,
       password: process.env.SQL_PASSWORD,
       database: process.env.SQL_DB_NAME,
       ...(port && Number.isFinite(port) ? { port } : {}),
       ...(useSsl ? { ssl: { rejectUnauthorized: false } } : {}),
       max: process.env.VERCEL ? 3 : 10,
-      connectionTimeoutMillis: 15000,
+      connectionTimeoutMillis: 6000,
     });
 
     global._postgresPool.on('error', (err) => {

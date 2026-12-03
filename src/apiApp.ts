@@ -16,7 +16,6 @@ import {
   getClaimedPasswordHash,
 } from './db/users.ts';
 import { addDaysToYMD, getMaputoTodayYMD, isValidYMD } from './lib/dates.ts';
-import { adminAuth } from './lib/firebase-admin.ts';
 import {
   hashPasswordScrypt,
   requireAdmin,
@@ -322,6 +321,7 @@ export function createApiApp() {
         res.status(400).json({ error: 'Token Google em falta.' });
         return;
       }
+      const { adminAuth } = await import('./lib/firebase-admin.ts');
       const decoded = await adminAuth.verifyIdToken(idToken);
       const email = decoded.email || '';
       if (!email) {
@@ -504,6 +504,13 @@ export function createApiApp() {
 
   app.use('/api/*', (_req: Request, res: Response) => {
     res.status(404).json({ error: 'Rota da API não encontrada.' });
+  });
+
+  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    console.error('Unhandled API error:', err);
+    if (!res.headersSent) {
+      res.status(500).json({ error: 'Erro interno no servidor.' });
+    }
   });
 
   return app;

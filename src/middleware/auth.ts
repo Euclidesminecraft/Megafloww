@@ -1,6 +1,5 @@
 import crypto from 'crypto';
 import type { NextFunction, Request, Response } from 'express';
-import { adminAuth } from '../lib/firebase-admin.ts';
 import { authorizeGoogleAdmin, getOrCreatePersistentSessionSecret } from '../db/users.ts';
 
 let cachedSessionSecret: string | null = null;
@@ -8,6 +7,13 @@ let cachedSessionSecret: string | null = null;
 async function getSessionSecret(): Promise<string> {
   if (process.env.SESSION_SECRET) {
     return process.env.SESSION_SECRET;
+  }
+  const envAdminPass = (process.env.ADMIN_PASSWORD || '').trim();
+  if (envAdminPass.length > 0) {
+    return crypto
+      .createHmac('sha256', 'megaflow-session-kdf-v1')
+      .update(envAdminPass)
+      .digest('hex');
   }
   if (cachedSessionSecret) {
     return cachedSessionSecret;
@@ -133,6 +139,7 @@ export async function requireAdmin(
   }
 
   try {
+    const { adminAuth } = await import('../lib/firebase-admin.ts');
     const decoded = await adminAuth.verifyIdToken(token);
     const email = decoded.email || '';
     if (!email) {
