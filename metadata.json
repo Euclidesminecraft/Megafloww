@@ -1,0 +1,6 @@
+{
+  "name": "MegaFlow Licenças",
+  "description": "Painel de administração e API de controlo de licenças para a aplicação Android MegaFlow.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
