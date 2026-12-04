@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import express, { type NextFunction, type Request, type Response } from 'express';
-import { isDbConfigured } from './db/index.ts';
+import { checkDbHealth, isDbConfigured } from './db/index.ts';
 import {
   checkAndRecordLicense,
   createOrPromoteClient,
@@ -145,6 +145,11 @@ export function createApiApp() {
       return;
     }
     next();
+  });
+
+  app.get('/api/health', async (_req: Request, res: Response) => {
+    const health = await checkDbHealth();
+    res.status(health.ok ? 200 : 503).json(health);
   });
 
   // ============================================================================
@@ -352,7 +357,8 @@ export function createApiApp() {
       res.json(payload);
     } catch (error) {
       console.error('Error in GET /api/admin/dashboard:', error);
-      res.status(500).json({ error: 'Erro ao carregar dados do painel.' });
+      const msg = error instanceof Error ? error.message : 'Erro ao carregar dados do painel.';
+      res.status(500).json({ error: msg });
     }
   });
 
@@ -374,7 +380,8 @@ export function createApiApp() {
       res.status(201).json({ client: result.client });
     } catch (error) {
       console.error('Error in POST /api/admin/clients:', error);
-      res.status(500).json({ error: 'Erro ao guardar cliente.' });
+      const msg = error instanceof Error ? error.message : 'Erro ao guardar cliente.';
+      res.status(500).json({ error: msg });
     }
   });
 

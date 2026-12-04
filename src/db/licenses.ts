@@ -1,5 +1,5 @@
 import { desc, eq, sql } from 'drizzle-orm';
-import { db, ensureSchemaReady } from './index.ts';
+import { db, ensureSchemaReady, formatSafeDbError } from './index.ts';
 import { clients, type ClientRow } from './schema.ts';
 import {
   addDaysToYMD,
@@ -156,7 +156,7 @@ export async function checkAndRecordLicense(deviceCode: string): Promise<PublicL
     };
   } catch (error) {
     console.error('Database error during public license check:', error);
-    throw new Error('Erro interno ao verificar licença.', { cause: error });
+    throw new Error(formatSafeDbError(error), { cause: error });
   }
 }
 
@@ -211,7 +211,7 @@ export async function getDashboardData(): Promise<DashboardPayload> {
     };
   } catch (error) {
     console.error('Database error fetching dashboard data:', error);
-    throw new Error('Não foi possível carregar os clientes da base de dados.', { cause: error });
+    throw new Error(formatSafeDbError(error), { cause: error });
   }
 }
 
@@ -267,7 +267,7 @@ export async function createOrPromoteClient(input: {
     return { client: mapRow(inserted[0], todayYMD) };
   } catch (error) {
     console.error('Database error creating client:', error);
-    throw new Error('Erro ao criar cliente na base de dados.', { cause: error });
+    throw new Error(formatSafeDbError(error), { cause: error });
   }
 }
 
@@ -314,7 +314,7 @@ export async function updateClientRecord(
     return { client: mapRow(updated[0], todayYMD) };
   } catch (error) {
     console.error('Database error updating client:', error);
-    throw new Error('Erro ao atualizar cliente.', { cause: error });
+    throw new Error(formatSafeDbError(error), { cause: error });
   }
 }
 
@@ -349,7 +349,7 @@ export async function renewClient30Days(
     return { client: mapRow(updated[0], todayYMD) };
   } catch (error) {
     console.error('Database error renewing client:', error);
-    throw new Error('Erro ao renovar licença.', { cause: error });
+    throw new Error(formatSafeDbError(error), { cause: error });
   }
 }
 
@@ -375,7 +375,7 @@ export async function setClientBlocked(
     return { client: mapRow(updated[0], todayYMD) };
   } catch (error) {
     console.error('Database error toggling client block state:', error);
-    throw new Error('Erro ao alterar estado de bloqueio.', { cause: error });
+    throw new Error(formatSafeDbError(error), { cause: error });
   }
 }
 
@@ -386,6 +386,6 @@ export async function deleteClientRecord(id: number): Promise<boolean> {
     return deleted.length > 0;
   } catch (error) {
     console.error('Database error deleting client:', error);
-    throw new Error('Erro ao apagar registo.', { cause: error });
+    throw new Error(formatSafeDbError(error), { cause: error });
   }
 }

@@ -42,16 +42,28 @@ function resolvePgConfig(): ResolvedPgConfig | null {
     };
   }
 
-  // 2. Vercel Supabase / Postgres Integration (POSTGRES_PRISMA_URL / POSTGRES_URL parsed into Object Method)
-  const vercelUrl = (process.env.POSTGRES_PRISMA_URL || process.env.POSTGRES_URL || '').trim();
+  // 2. Vercel Supabase / Postgres Integration (POSTGRES_URL / POSTGRES_PRISMA_URL parsed into Object Method)
+  const vercelUrl = (process.env.POSTGRES_URL || process.env.POSTGRES_PRISMA_URL || '').trim();
   if (vercelUrl) {
     try {
       const parsed = new URL(vercelUrl);
-      const host = parsed.hostname;
-      const port = parsed.port ? Number(parsed.port) : 5432;
-      const user = decodeURIComponent(parsed.username);
+      let host = parsed.hostname;
+      let port = parsed.port ? Number(parsed.port) : 5432;
+      let user = decodeURIComponent(parsed.username);
       const password = decodeURIComponent(parsed.password);
       const database = parsed.pathname.replace(/^\//, '') || 'postgres';
+      const poolerHost = (process.env.POSTGRES_POOLER_HOST || '').trim();
+      const projectRef = (process.env.SUPABASE_PROJECT_REF || '').trim();
+
+      // Prefer IPv4 Supavisor pooler host if the URL pointed to an IPv6-only db.*.supabase.co host
+      if (host.startsWith('db.') && host.endsWith('.supabase.co') && poolerHost) {
+        host = poolerHost;
+        port = 6543;
+        if (user === 'postgres' && projectRef) {
+          user = `postgres.${projectRef}`;
+        }
+      }
+
       if (host && user && password) {
         return {
           host,
@@ -67,7 +79,7 @@ function resolvePgConfig(): ResolvedPgConfig | null {
     }
   }
 
-  // 3. Discrete Vercel POSTGRES_* variables (auto-adding SUPABASE_PROJECT_REF tenant suffix when using pooler)
+  // 3. Discrete Vercel POSTGRES_* variables
   const poolerHost = (process.env.POSTGRES_POOLER_HOST || '').trim();
   const directHost = (process.env.POSTGRES_HOST || '').trim();
   const host = poolerHost || directHost;
@@ -103,6 +115,45 @@ export function isDbConfigured(): boolean {
   return resolvePgConfig() !== null;
 }
 
+export function formatSafeDbError(error: unknown): string {
+  const errObj =
+    error && typeof error === 'object' && 'cause' in error && (error as { cause?: unknown }).cause
+      ? (error as { cause: unknown }).cause
+      : error;
+
+  const code =
+    errObj && typeof errObj === 'object' && 'code' in errObj
+      ? String((errObj as { code?: unknown }).code || '')
+      : '';
+  const rawMessage =
+    errObj && typeof errObj === 'object' && 'message' in errObj
+      ? String((errObj as { message?: unknown }).message || '')
+      : '';
+  const cleanMsg = rawMessage
+    .replace(/postgres(ql)?:\/\/\S+/gi, '[url]')
+    .slice(0, 120)
+    .trim();
+
+  if (code === '28P01') return 'Credenciais PostgreSQL recusadas (28P01).';
+  if (code === 'ENETUNREACH') return 'Rede inacessível ao servidor PostgreSQL (ENETUNREACH).';
+  if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') {
+    return `Endereço da base de dados não encontrado (${code}).`;
+  }
+  if (code === 'ECONNREFUSED') return 'Ligação recusada pelo servidor PostgreSQL (ECONNREFUSED).';
+  if (code === 'ETIMEDOUT' || cleanMsg.toLowerCase().includes('timeout')) {
+    return 'Tempo limite esgotado ao ligar à base de dados.';
+  }
+  if (code === '42501') return 'Sem permissão na base de dados (42501).';
+  if (code === '42P01') return 'Tabela em falta na base de dados (42P01).';
+  if (code.includes('CERT') || cleanMsg.toLowerCase().includes('certificate')) {
+    return `Erro SSL na base de dados (${code || 'SSL'}).`;
+  }
+  if (code && cleanMsg) return `Erro na base de dados (${code}: ${cleanMsg}).`;
+  if (code) return `Erro na base de dados (${code}).`;
+  if (cleanMsg) return `Erro na base de dados (${cleanMsg}).`;
+  return 'Erro de ligação à base de dados.';
+}
+
 export const createPool = () => {
   if (!global._postgresPool) {
     const cfg = resolvePgConfig();
@@ -127,6 +178,16 @@ export const createPool = () => {
 const pool = createPool();
 
 export const db = drizzle(pool, { schema });
+
+export async function checkDbHealth(): Promise<{ ok: boolean; detail?: string }> {
+  try {
+    await ensureSchemaReady();
+    await pool.query('SELECT 1');
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, detail: formatSafeDbError(err) };
+  }
+}
 
 export async function ensureSchemaReady(): Promise<void> {
   if (!global._schemaReadyPromise) {
