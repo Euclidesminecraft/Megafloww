@@ -8,17 +8,33 @@ declare global {
 }
 
 export function isDbConfigured(): boolean {
-  return Boolean(
+  const hasSqlVars = Boolean(
     process.env.SQL_HOST &&
       process.env.SQL_USER &&
       process.env.SQL_PASSWORD &&
       process.env.SQL_DB_NAME
   );
+  const hasVercelPostgresVars = Boolean(
+    (process.env.POSTGRES_POOLER_HOST || process.env.POSTGRES_HOST) &&
+      process.env.POSTGRES_USER &&
+      process.env.POSTGRES_PASSWORD &&
+      process.env.POSTGRES_DATABASE
+  );
+  return hasSqlVars || hasVercelPostgresVars;
 }
 
 export const createPool = () => {
   if (!global._postgresPool) {
-    const host = (process.env.SQL_HOST || '').trim();
+    const host = (
+      process.env.SQL_HOST ||
+      process.env.POSTGRES_POOLER_HOST ||
+      process.env.POSTGRES_HOST ||
+      ''
+    ).trim();
+    const user = process.env.SQL_USER || process.env.POSTGRES_USER;
+    const password = process.env.SQL_PASSWORD || process.env.POSTGRES_PASSWORD;
+    const database = process.env.SQL_DB_NAME || process.env.POSTGRES_DATABASE;
+
     const isUnixSocket = host.startsWith('/');
     const isLocalhost = host === 'localhost' || host === '127.0.0.1';
     const useSsl =
@@ -28,9 +44,9 @@ export const createPool = () => {
 
     global._postgresPool = new Pool({
       host,
-      user: process.env.SQL_USER,
-      password: process.env.SQL_PASSWORD,
-      database: process.env.SQL_DB_NAME,
+      user,
+      password,
+      database,
       ...(port && Number.isFinite(port) ? { port } : {}),
       ...(useSsl ? { ssl: { rejectUnauthorized: false } } : {}),
       max: process.env.VERCEL ? 3 : 10,
