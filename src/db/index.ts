@@ -59,9 +59,10 @@ function resolvePgConfig(): ResolvedPgConfig | null {
       if (host.startsWith('db.') && host.endsWith('.supabase.co') && poolerHost) {
         host = poolerHost;
         port = 6543;
-        if (user === 'postgres' && projectRef) {
-          user = `postgres.${projectRef}`;
-        }
+      }
+
+      if (host.includes('pooler.supabase.com') && user === 'postgres' && projectRef) {
+        user = `postgres.${projectRef}`;
       }
 
       if (host && user && password) {
@@ -88,7 +89,7 @@ function resolvePgConfig(): ResolvedPgConfig | null {
   const database = (process.env.POSTGRES_DATABASE || 'postgres').trim();
   const projectRef = (process.env.SUPABASE_PROJECT_REF || '').trim();
 
-  if (poolerHost && user === 'postgres' && projectRef) {
+  if ((poolerHost || host.includes('pooler.supabase.com')) && user === 'postgres' && projectRef) {
     user = `postgres.${projectRef}`;
   }
 
@@ -179,13 +180,24 @@ const pool = createPool();
 
 export const db = drizzle(pool, { schema });
 
-export async function checkDbHealth(): Promise<{ ok: boolean; detail?: string }> {
+export async function checkDbHealth(): Promise<{
+  ok: boolean;
+  detail?: string;
+  port?: number;
+  ssl?: boolean;
+}> {
+  const cfg = resolvePgConfig();
   try {
     await ensureSchemaReady();
     await pool.query('SELECT 1');
-    return { ok: true };
+    return { ok: true, port: cfg?.port, ssl: Boolean(cfg?.ssl) };
   } catch (err) {
-    return { ok: false, detail: formatSafeDbError(err) };
+    return {
+      ok: false,
+      detail: formatSafeDbError(err),
+      port: cfg?.port,
+      ssl: Boolean(cfg?.ssl),
+    };
   }
 }
 

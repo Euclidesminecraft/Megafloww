@@ -413,7 +413,8 @@ export function createApiApp() {
       res.json({ client: result.client });
     } catch (error) {
       console.error('Error in PUT /api/admin/clients/:id:', error);
-      res.status(500).json({ error: 'Erro ao atualizar cliente.' });
+      const msg = error instanceof Error ? error.message : 'Erro ao atualizar cliente.';
+      res.status(500).json({ error: msg });
     }
   });
 
@@ -436,7 +437,8 @@ export function createApiApp() {
         res.json({ client: result.client });
       } catch (error) {
         console.error('Error in POST /api/admin/clients/:id/renew:', error);
-        res.status(500).json({ error: 'Erro ao renovar licença.' });
+        const msg = error instanceof Error ? error.message : 'Erro ao renovar licença.';
+        res.status(500).json({ error: msg });
       }
     }
   );
@@ -460,7 +462,8 @@ export function createApiApp() {
         res.json({ client: result.client });
       } catch (error) {
         console.error('Error in POST /api/admin/clients/:id/block:', error);
-        res.status(500).json({ error: 'Erro ao bloquear cliente.' });
+        const msg = error instanceof Error ? error.message : 'Erro ao bloquear cliente.';
+        res.status(500).json({ error: msg });
       }
     }
   );
@@ -484,7 +487,8 @@ export function createApiApp() {
         res.json({ client: result.client });
       } catch (error) {
         console.error('Error in POST /api/admin/clients/:id/unblock:', error);
-        res.status(500).json({ error: 'Erro ao desbloquear cliente.' });
+        const msg = error instanceof Error ? error.message : 'Erro ao desbloquear cliente.';
+        res.status(500).json({ error: msg });
       }
     }
   );
@@ -505,7 +509,8 @@ export function createApiApp() {
       res.json({ deleted: true });
     } catch (error) {
       console.error('Error in DELETE /api/admin/clients/:id:', error);
-      res.status(500).json({ error: 'Erro ao apagar registo.' });
+      const msg = error instanceof Error ? error.message : 'Erro ao apagar registo.';
+      res.status(500).json({ error: msg });
     }
   });
 
